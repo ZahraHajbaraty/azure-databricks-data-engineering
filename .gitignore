@@ -1,0 +1,40 @@
+# Terraform
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
+crash.log
+crash.*.log
+# Only personal/local variable files are ignored. Non-secret per-environment
+# files (e.g. infra/platform/env/dev.tfvars) ARE committed so the pipeline
+# can use them. Secrets never go in tfvars.
+terraform.tfvars
+terraform.tfvars.json
+*.local.tfvars
+*.local.hcl
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc
+# Commit .terraform.lock.hcl (pins provider versions)
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Databricks
+.databricks/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
