@@ -18,7 +18,7 @@ provider "azurerm" {
 
   # The state storage account has shared keys disabled, so data-plane
   # calls (creating the container) must use Entra ID auth.
-  storage_use_azuread = true
+  storage_use_azuread             = true
   resource_provider_registrations = "extended"
   features {}
 }

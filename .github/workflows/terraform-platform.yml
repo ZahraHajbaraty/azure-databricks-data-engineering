@@ -106,5 +106,14 @@ jobs:
       - name: terraform plan
         run: terraform plan -var-file="$VAR_FILE" -lock-timeout=5m -out=tfplan
 
+      - name: Plan to job summary
+        run: |
+          {
+            echo '### Terraform plan applied (dev)'
+            echo '```'
+            terraform show -no-color tfplan
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: terraform apply
         run: terraform apply -lock-timeout=5m tfplan
