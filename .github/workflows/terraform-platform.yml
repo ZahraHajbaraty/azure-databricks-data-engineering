@@ -1,0 +1,110 @@
+name: terraform-platform
+
+# Pull request -> plan (read-only identity).
+# Merge to main -> plan + apply (apply identity, waits for approval on the "prod" GitHub Environment).
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "infra/platform/**"
+      - ".github/workflows/terraform-platform.yml"
+  push:
+    branches: [main]
+    paths:
+      - "infra/platform/**"
+      - ".github/workflows/terraform-platform.yml"
+  workflow_dispatch:
+
+# OIDC: request a GitHub token that Entra ID exchanges for an Azure token (federated credential).
+permissions:
+  id-token: write
+  contents: read
+
+# Never run two Terraform jobs against the same state at the same time.
+concurrency:
+  group: terraform-platform-dev
+  cancel-in-progress: false
+
+env:
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "false"
+  ARM_USE_OIDC: "true"
+  ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+  ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+  WORKING_DIR: infra/platform
+  VAR_FILE: env/dev.tfvars
+
+jobs:
+  plan:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    env:
+      # Federated credential subject: repo:<owner>/<repo>:pull_request
+      ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID_PLAN }}
+    defaults:
+      run:
+        working-directory: ${{ env.WORKING_DIR }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "^1.9"
+          terraform_wrapper: false
+
+      - name: terraform fmt
+        run: terraform fmt -check -recursive
+
+      - name: terraform init
+        run: >
+          terraform init
+          -backend-config="resource_group_name=${{ vars.TFSTATE_RESOURCE_GROUP }}"
+          -backend-config="storage_account_name=${{ vars.TFSTATE_STORAGE_ACCOUNT }}"
+          -backend-config="container_name=${{ vars.TFSTATE_CONTAINER }}"
+
+      - name: terraform validate
+        run: terraform validate
+
+      - name: terraform plan
+        run: terraform plan -var-file="$VAR_FILE" -lock-timeout=5m -out=tfplan
+
+      - name: Plan to job summary
+        run: |
+          {
+            echo '### Terraform plan (dev)'
+            echo '```'
+            terraform show -no-color tfplan
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  apply:
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    # Federated credential subject: repo:<owner>/<repo>:environment:prod
+    # Required reviewers on this environment = manual approval before apply.
+    environment: prod
+    env:
+      ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID_APPLY }}
+    defaults:
+      run:
+        working-directory: ${{ env.WORKING_DIR }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "^1.9"
+          terraform_wrapper: false
+
+      - name: terraform init
+        run: >
+          terraform init
+          -backend-config="resource_group_name=${{ vars.TFSTATE_RESOURCE_GROUP }}"
+          -backend-config="storage_account_name=${{ vars.TFSTATE_STORAGE_ACCOUNT }}"
+          -backend-config="container_name=${{ vars.TFSTATE_CONTAINER }}"
+
+      - name: terraform plan
+        run: terraform plan -var-file="$VAR_FILE" -lock-timeout=5m -out=tfplan
+
+      - name: terraform apply
+        run: terraform apply -lock-timeout=5m tfplan
