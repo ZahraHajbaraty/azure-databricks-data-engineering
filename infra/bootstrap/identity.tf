@@ -5,7 +5,8 @@
 locals {
   github_issuer   = "https://token.actions.githubusercontent.com"
   github_audience = ["api://AzureADTokenExchange"]
-  github_repo     = "${var.github_owner}/${var.github_repo}"
+  #   repo:<owner>@<owner_id>/<repo>@<repo_id>:...
+  github_repo = "${var.github_owner}@${var.github_owner_id}/${var.github_repo}@${var.github_repo_id}"
 
   # Built-in role IDs the apply identity may hand out (see condition below).
   role_id_storage_blob_data_contributor = "ba92f5b4-2d11-453d-a403-e96b0029c9fe"
@@ -29,11 +30,11 @@ resource "azurerm_user_assigned_identity" "github_plan" {
 }
 
 resource "azurerm_federated_identity_credential" "github_pull_request" {
-  name      = "github-pull-request"
+  name                      = "github-pull-request"
   user_assigned_identity_id = azurerm_user_assigned_identity.github_plan.id
-  issuer    = local.github_issuer
-  audience  = local.github_audience
-  subject   = "repo:${local.github_repo}:pull_request"
+  issuer                    = local.github_issuer
+  audience                  = local.github_audience
+  subject                   = "repo:${local.github_repo}:pull_request"
 }
 
 resource "azurerm_role_assignment" "plan_reader" {
@@ -59,11 +60,11 @@ resource "azurerm_user_assigned_identity" "github_apply" {
 }
 
 resource "azurerm_federated_identity_credential" "github_environment" {
-  name      = "github-env-${var.github_apply_environment}"
+  name                      = "github-env-${var.github_apply_environment}"
   user_assigned_identity_id = azurerm_user_assigned_identity.github_apply.id
-  issuer    = local.github_issuer
-  audience  = local.github_audience
-  subject   = "repo:${local.github_repo}:environment:${var.github_apply_environment}"
+  issuer                    = local.github_issuer
+  audience                  = local.github_audience
+  subject                   = "repo:${local.github_repo}:environment:${var.github_apply_environment}"
 }
 
 resource "azurerm_role_assignment" "apply_contributor" {

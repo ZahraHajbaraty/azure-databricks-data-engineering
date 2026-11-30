@@ -38,6 +38,18 @@ variable "github_repo" {
   default     = "azure-databricks-data-engineering"
 }
 
+variable "github_owner_id" {
+  description = "Numeric ID of the GitHub owner (part of the OIDC subject claim)."
+  type        = string
+  default     = "163210490"
+}
+
+variable "github_repo_id" {
+  description = "Numeric ID of the GitHub repository (part of the OIDC subject claim)."
+  type        = string
+  default     = "1472051503"
+}
+
 variable "github_apply_environment" {
   description = "GitHub Environment whose jobs may run terraform apply."
   type        = string
