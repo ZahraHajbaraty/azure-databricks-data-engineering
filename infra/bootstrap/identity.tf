@@ -29,12 +29,11 @@ resource "azurerm_user_assigned_identity" "github_plan" {
 }
 
 resource "azurerm_federated_identity_credential" "github_pull_request" {
-  name                = "github-pull-request"
-  resource_group_name = azurerm_resource_group.tfstate.name
-  parent_id           = azurerm_user_assigned_identity.github_plan.id
-  issuer              = local.github_issuer
-  audience            = local.github_audience
-  subject             = "repo:${local.github_repo}:pull_request"
+  name      = "github-pull-request"
+  user_assigned_identity_id = azurerm_user_assigned_identity.github_plan.id
+  issuer    = local.github_issuer
+  audience  = local.github_audience
+  subject   = "repo:${local.github_repo}:pull_request"
 }
 
 resource "azurerm_role_assignment" "plan_reader" {
@@ -60,12 +59,11 @@ resource "azurerm_user_assigned_identity" "github_apply" {
 }
 
 resource "azurerm_federated_identity_credential" "github_environment" {
-  name                = "github-env-${var.github_apply_environment}"
-  resource_group_name = azurerm_resource_group.tfstate.name
-  parent_id           = azurerm_user_assigned_identity.github_apply.id
-  issuer              = local.github_issuer
-  audience            = local.github_audience
-  subject             = "repo:${local.github_repo}:environment:${var.github_apply_environment}"
+  name      = "github-env-${var.github_apply_environment}"
+  user_assigned_identity_id = azurerm_user_assigned_identity.github_apply.id
+  issuer    = local.github_issuer
+  audience  = local.github_audience
+  subject   = "repo:${local.github_repo}:environment:${var.github_apply_environment}"
 }
 
 resource "azurerm_role_assignment" "apply_contributor" {
