@@ -93,6 +93,12 @@ resource "azurerm_function_app_flex_consumption" "ingestion" {
 
   site_config {
     application_insights_connection_string = azurerm_application_insights.main.connection_string
+
+    # portal's Code + Test / Test/Run call the app from browser.
+    # the portal origin still needs a function/master key.
+    cors {
+      allowed_origins = ["https://portal.azure.com"]
+    }
   }
 
   app_settings = {
