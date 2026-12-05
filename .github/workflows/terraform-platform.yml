@@ -117,3 +117,29 @@ jobs:
 
       - name: terraform apply
         run: terraform apply -lock-timeout=5m tfplan
+
+      # Workaround: on every create/update the azurerm provider adds an
+      # `AzureWebJobsStorage` connection string WITH an account key to the
+      # Flex Function App. That setting overrides the identity-based
+      # `AzureWebJobsStorage__*` settings, and shared keys are disabled on
+      # the storage account, so the Functions host fails ("Unable to access
+      # AzureWebJobsStorage"). Remove it after each apply.
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID_APPLY }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Remove key-based AzureWebJobsStorage setting
+        run: |
+          app="$(terraform output -raw function_app_name)"
+          rg="$(terraform output -raw resource_group)"
+          found="$(az functionapp config appsettings list --name "$app" --resource-group "$rg" \
+            --query "length([?name=='AzureWebJobsStorage'])" --output tsv)"
+          if [ "$found" != "0" ]; then
+            echo "Removing AzureWebJobsStorage from $app"
+            az functionapp config appsettings delete --name "$app" --resource-group "$rg" \
+              --setting-names AzureWebJobsStorage --output none
+          else
+            echo "AzureWebJobsStorage not present on $app - nothing to do"
+          fi
