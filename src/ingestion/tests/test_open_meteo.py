@@ -5,7 +5,9 @@ import pytest
 
 from open_meteo import (
     HOURLY_VARIABLES,
+    MAX_BACKFILL_DAYS,
     SITES,
+    backfill_days,
     blob_path,
     build_url,
     target_date,
@@ -69,3 +71,41 @@ def test_validate_payload_rejects_missing_variable():
     del payload["hourly"]["wind_speed_100m"]
     with pytest.raises(ValueError, match="missing hourly variables"):
         validate_payload(payload, DAY)
+
+
+# --- backfill_days ----------------------------------------------------------
+
+TODAY = date(2026, 12, 5)
+
+
+def test_backfill_days_inclusive_range():
+    assert backfill_days(date(2026, 11, 1), date(2026, 11, 3), TODAY) == [
+        date(2026, 11, 1),
+        date(2026, 11, 2),
+        date(2026, 11, 3),
+    ]
+
+
+def test_backfill_days_single_day():
+    assert backfill_days(date(2026, 12, 4), date(2026, 12, 4), TODAY) == [
+        date(2026, 12, 4)
+    ]
+
+
+def test_backfill_days_allows_max_range():
+    days = backfill_days(date(2026, 11, 4), date(2026, 12, 4), TODAY)
+    assert len(days) == MAX_BACKFILL_DAYS
+
+
+@pytest.mark.parametrize(
+    "start, end, message",
+    [
+        (date(2026, 11, 10), date(2026, 11, 1), "is after end"),
+        (date(2026, 12, 4), date(2026, 12, 5), "not a complete day"),
+        (date(2026, 8, 1), date(2026, 8, 2), "too old"),
+        (date(2026, 10, 1), date(2026, 11, 30), "split into ranges"),
+    ],
+)
+def test_backfill_days_rejects_invalid_ranges(start, end, message):
+    with pytest.raises(ValueError, match=message):
+        backfill_days(start, end, TODAY)
