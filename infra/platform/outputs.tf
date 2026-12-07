@@ -19,3 +19,17 @@ output "function_app_name" {
 output "lake_containers" {
   value = [for c in azurerm_storage_container.layer : c.name]
 }
+
+output "databricks_workspace_url" {
+  description = "Open this URL to log in to the Databricks workspace."
+  value       = "https://${azurerm_databricks_workspace.this.workspace_url}"
+}
+
+output "databricks_workspace_resource_id" {
+  value = azurerm_databricks_workspace.this.id
+}
+
+output "databricks_access_connector_id" {
+  description = "Used for the Unity Catalog storage credential."
+  value       = azurerm_databricks_access_connector.lake.id
+}
