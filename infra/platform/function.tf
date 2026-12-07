@@ -119,4 +119,13 @@ resource "azurerm_function_app_flex_consumption" "ingestion" {
     azurerm_role_assignment.func_host_table,
     azurerm_role_assignment.func_lake_bronze,
   ]
+
+  lifecycle {
+    # Azure adds this tag itself when Application Insights is linked to the
+    # app. Without ignoring it, every plan wants to remove it (a perpetual
+    # "1 to change").
+    ignore_changes = [
+      tags["hidden-link: /app-insights-resource-id"],
+    ]
+  }
 }

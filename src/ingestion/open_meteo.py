@@ -39,6 +39,37 @@ def target_date(today: date) -> date:
     return today - timedelta(days=1)
 
 
+# The forecast endpoint serves roughly the last 3 months of past data.
+MAX_PAST_DAYS = 92
+# One HTTP call must finish well within the ~230 s HTTP limit of Azure
+# Functions: 31 days x 4 sites = 124 API calls.
+MAX_BACKFILL_DAYS = 31
+
+
+def backfill_days(start: date, end: date, today: date) -> list[date]:
+    """Validated list of days to (re)load, start and end inclusive."""
+    if start > end:
+        raise ValueError(f"start {start} is after end {end}")
+
+    last_complete_day = target_date(today)
+    if end > last_complete_day:
+        raise ValueError(
+            f"end {end} is not a complete day yet; latest allowed is {last_complete_day}"
+        )
+
+    earliest = today - timedelta(days=MAX_PAST_DAYS)
+    if start < earliest:
+        raise ValueError(f"start {start} is too old; earliest allowed is {earliest}")
+
+    count = (end - start).days + 1
+    if count > MAX_BACKFILL_DAYS:
+        raise ValueError(
+            f"{count} days requested; split into ranges of at most {MAX_BACKFILL_DAYS} days"
+        )
+
+    return [start + timedelta(days=i) for i in range(count)]
+
+
 def build_url(site: Site, day: date) -> str:
     """Open-Meteo request for one site and one full UTC day, wind in m/s."""
     params = {
