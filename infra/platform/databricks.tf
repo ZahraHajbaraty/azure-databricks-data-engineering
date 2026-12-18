@@ -48,3 +48,12 @@ resource "azurerm_role_assignment" "databricks_lake" {
   principal_id         = azurerm_databricks_access_connector.lake.identity[0].principal_id
   principal_type       = "ServicePrincipal"
 }
+
+# Unity Catalog checks that the connector's identity can read the connector resource itself before it registers the
+# storage credential
+resource "azurerm_role_assignment" "databricks_connector_self_reader" {
+  scope                = azurerm_databricks_access_connector.lake.id
+  role_definition_name = "Reader"
+  principal_id         = azurerm_databricks_access_connector.lake.identity[0].principal_id
+  principal_type       = "ServicePrincipal"
+}
