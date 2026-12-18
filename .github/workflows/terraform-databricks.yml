@@ -87,12 +87,12 @@ jobs:
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     environment: prod
-      env:
-        ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID_APPLY }}
-        # Databricks provider: exchange the GitHub OIDC token for an Entra ID
-        # token of the apply identity (no secrets, no Databricks PAT).
-        DATABRICKS_AUTH_TYPE: github-oidc-azure
-      defaults:
+    env:
+      ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID_APPLY }}
+      # Databricks provider: exchange the GitHub OIDC token for an Entra ID
+      # token of the apply identity (no secrets, no Databricks PAT).
+      DATABRICKS_AUTH_TYPE: github-oidc-azure
+    defaults:
       run:
         working-directory: ${{ env.WORKING_DIR }}
     steps:
