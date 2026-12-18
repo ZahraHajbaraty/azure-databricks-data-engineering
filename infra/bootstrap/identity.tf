@@ -14,8 +14,10 @@ locals {
   role_id_storage_table_data_contributor = "0a9a7e1f-b9d0-4cc4-a60d-0319b160aaa3" # Function host diagnostics
   role_id_key_vault_secrets_user         = "4633458b-17de-408a-b874-0445c86b69e6"
   role_id_key_vault_secrets_officer      = "b86a8fe4-44ce-4948-aee5-eccb2c155cd7"
+  role_id_reader                         = "acdd72a7-3385-48ef-bd42-f606fba81ae7" # Databricks access connector reads itself
 
   assignable_role_ids = join(", ", [
+    local.role_id_reader,
     local.role_id_storage_blob_data_contributor,
     local.role_id_storage_blob_data_owner,
     local.role_id_storage_table_data_contributor,
