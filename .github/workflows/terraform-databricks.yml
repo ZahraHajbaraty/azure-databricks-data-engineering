@@ -1,0 +1,126 @@
+name: terraform-databricks
+
+# Unity Catalog objects in the Databricks workspace (infra/databricks).
+# Pull request -> plan without refresh (plan identity has no Databricks rights).
+# Merge to main -> full plan + apply (apply identity, member of uc-admins,
+#                  waits for approval on the "prod" GitHub Environment).
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "infra/databricks/**"
+      - ".github/workflows/terraform-databricks.yml"
+  push:
+    branches: [main]
+    paths:
+      - "infra/databricks/**"
+      - ".github/workflows/terraform-databricks.yml"
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: terraform-databricks-dev
+  cancel-in-progress: false
+
+env:
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "false"
+  # azurerm backend + terraform_remote_state (platform outputs) use OIDC.
+  ARM_USE_OIDC: "true"
+  ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+  ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+  TF_VAR_tfstate_resource_group: ${{ vars.TFSTATE_RESOURCE_GROUP }}
+  TF_VAR_tfstate_storage_account: ${{ vars.TFSTATE_STORAGE_ACCOUNT }}
+  TF_VAR_tfstate_container: ${{ vars.TFSTATE_CONTAINER }}
+  WORKING_DIR: infra/databricks
+  VAR_FILE: env/dev.tfvars
+
+jobs:
+  plan:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    env:
+      ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID_PLAN }}
+    defaults:
+      run:
+        working-directory: ${{ env.WORKING_DIR }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "^1.9"
+          terraform_wrapper: false
+
+      - name: terraform fmt
+        run: terraform fmt -check -recursive
+
+      - name: terraform init
+        run: >
+          terraform init
+          -backend-config="resource_group_name=${{ vars.TFSTATE_RESOURCE_GROUP }}"
+          -backend-config="storage_account_name=${{ vars.TFSTATE_STORAGE_ACCOUNT }}"
+          -backend-config="container_name=${{ vars.TFSTATE_CONTAINER }}"
+
+      - name: terraform validate
+        run: terraform validate
+
+      # -refresh=false: compare the code with the state only, without calling
+      # the Databricks API. Keeps the plan identity free of Databricks rights.
+      # Drift is detected by the full plan in the apply job.
+      - name: terraform plan
+        run: terraform plan -refresh=false -var-file="$VAR_FILE" -lock-timeout=5m -out=tfplan
+
+      - name: Plan to job summary
+        run: |
+          {
+            echo '### Terraform plan, Databricks (dev, no refresh)'
+            echo '```'
+            terraform show -no-color tfplan
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  apply:
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    environment: prod
+    env:
+      ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID_APPLY }}
+      # Databricks provider: exchange the GitHub OIDC token for an Entra ID
+      # token of the apply identity (no secrets, no Databricks PAT).
+      DATABRICKS_AUTH_TYPE: github-oidc-azure
+    defaults:
+      run:
+        working-directory: ${{ env.WORKING_DIR }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "^1.9"
+          terraform_wrapper: false
+
+      - name: terraform init
+        run: >
+          terraform init
+          -backend-config="resource_group_name=${{ vars.TFSTATE_RESOURCE_GROUP }}"
+          -backend-config="storage_account_name=${{ vars.TFSTATE_STORAGE_ACCOUNT }}"
+          -backend-config="container_name=${{ vars.TFSTATE_CONTAINER }}"
+
+      - name: terraform plan
+        run: terraform plan -var-file="$VAR_FILE" -lock-timeout=5m -out=tfplan
+
+      - name: Plan to job summary
+        run: |
+          {
+            echo '### Terraform plan applied, Databricks (dev)'
+            echo '```'
+            terraform show -no-color tfplan
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: terraform apply
+        run: terraform apply -lock-timeout=5m tfplan
